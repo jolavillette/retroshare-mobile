@@ -13,6 +13,8 @@ import 'package:retroshare/provider/subscribed.dart';
 import 'package:retroshare/ui/room/message_delegate.dart';
 import 'package:retroshare/ui/room/messages_tab.dart';
 import 'package:retroshare/ui/room/room_friends_tab.dart';
+import 'package:retroshare/ui/room/room_history.dart';
+import 'package:retroshare/ui/room/room_notifications.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -22,7 +24,9 @@ enum _ChatMenuAction {
   bubble,
   compact,
   participants,
+  history,
   identity,
+  notifications,
   invite,
   leave,
   close,
@@ -468,8 +472,19 @@ class RoomScreenState extends State<RoomScreen>
       case _ChatMenuAction.participants:
         _tabController.animateTo(1);
         return;
+      case _ChatMenuAction.history:
+        final lobbyId = widget.chat.chatId;
+        final apiChatId = _apiChatId();
+        if (lobbyId != null && apiChatId != null) {
+          await retrieveRoomHistory(context, lobbyId, apiChatId);
+        }
+        return;
       case _ChatMenuAction.identity:
         await _chooseRoomIdentity();
+        return;
+      case _ChatMenuAction.notifications:
+        final lobbyId = widget.chat.chatId;
+        if (lobbyId != null) await chooseRoomNotifications(context, lobbyId);
         return;
       case _ChatMenuAction.invite:
         await _inviteFriends();
@@ -695,6 +710,14 @@ class RoomScreenState extends State<RoomScreen>
                           ),
                         ),
                         const PopupMenuItem<_ChatMenuAction>(
+                          value: _ChatMenuAction.history,
+                          child: ListTile(
+                            leading: Icon(Icons.history),
+                            title: Text('History from friends'),
+                            contentPadding: EdgeInsets.zero,
+                          ),
+                        ),
+                        const PopupMenuItem<_ChatMenuAction>(
                           value: _ChatMenuAction.identity,
                           child: ListTile(
                             leading: Icon(Icons.badge_outlined),
@@ -702,6 +725,15 @@ class RoomScreenState extends State<RoomScreen>
                             contentPadding: EdgeInsets.zero,
                           ),
                         ),
+                        if (roomNotificationsAvailable)
+                          const PopupMenuItem<_ChatMenuAction>(
+                            value: _ChatMenuAction.notifications,
+                            child: ListTile(
+                              leading: Icon(Icons.notifications_outlined),
+                              title: Text('Notifications'),
+                              contentPadding: EdgeInsets.zero,
+                            ),
+                          ),
                         const PopupMenuItem<_ChatMenuAction>(
                           value: _ChatMenuAction.invite,
                           child: ListTile(
