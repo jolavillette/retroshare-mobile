@@ -11,11 +11,10 @@ class _Sample {
         uptimeMs = int.parse(f[2]),
         pid = int.parse(f[3]),
         cpuMs = int.parse(f[4]),
-        rxBytes = int.parse(f[5]),
-        txBytes = int.parse(f[6]),
-        rxPackets = int.parse(f[7]),
-        txPackets = int.parse(f[8]),
-        mobile = f[9] == 'm',
+        // f[5] to f[9], not shown: the traffic on every interface, the
+        // loopback between the screens and the core included, and the
+        // network in use; the counters at the end of the line are what went
+        // over the air.
         level = int.parse(f[10]),
         chargeUah = int.parse(f[11]),
         plugged = f[12] == '1',
@@ -23,18 +22,20 @@ class _Sample {
         heldAwakeMs = int.parse(f[14]),
         keepAlives = int.parse(f[15]),
         incomingWakes = int.parse(f[16]),
-        appMah = double.parse(f[17]);
+        appMah = double.parse(f[17]),
+        wifiBytes = _optional(f, 18),
+        wifiPackets = _optional(f, 19),
+        mobileBytes = _optional(f, 20),
+        mobilePackets = _optional(f, 21);
+
+  static int _optional(List<String> f, int i) =>
+      f.length > i ? int.parse(f[i]) : -1;
 
   final int wallMs;
   final int elapsedMs;
   final int uptimeMs;
   final int pid;
   final int cpuMs;
-  final int rxBytes;
-  final int txBytes;
-  final int rxPackets;
-  final int txPackets;
-  final bool mobile;
   final int level;
   final int chargeUah;
   final bool plugged;
@@ -48,6 +49,14 @@ class _Sample {
   /// What Android charges to the application since its statistics were
   /// reset, or negative when this line does not carry it.
   final double appMah;
+
+  /// Over Wi-Fi and over the mobile network, both ways, since the phone
+  /// started, as Android's network statistics count them; negative when the
+  /// line does not carry them (older lines, or Android could not tell).
+  final int wifiBytes;
+  final int wifiPackets;
+  final int mobileBytes;
+  final int mobilePackets;
 
   static List<_Sample> parse(String log) {
     final samples = <_Sample>[];
@@ -98,17 +107,20 @@ class _Period {
         keepAlives += b.keepAlives - a.keepAlives;
         incomingWakes += b.incomingWakes - a.incomingWakes;
       }
-      final packets =
-          b.rxPackets - a.rxPackets + b.txPackets - a.txPackets;
-      final bytes = b.rxBytes - a.rxBytes + b.txBytes - a.txBytes;
-      if (packets >= 0 && bytes >= 0) {
-        if (b.mobile) {
-          mobilePackets += packets;
-          mobileBytes += bytes;
-        } else {
-          wifiPackets += packets;
-          wifiBytes += bytes;
-        }
+      // The network counters restart with the phone, like the clocks.
+      if (a.wifiBytes >= 0 &&
+          b.wifiBytes >= a.wifiBytes &&
+          b.wifiPackets >= a.wifiPackets) {
+        wifiMs += ms;
+        wifiBytes += b.wifiBytes - a.wifiBytes;
+        wifiPackets += b.wifiPackets - a.wifiPackets;
+      }
+      if (a.mobileBytes >= 0 &&
+          b.mobileBytes >= a.mobileBytes &&
+          b.mobilePackets >= a.mobilePackets) {
+        mobileMs += ms;
+        mobileBytes += b.mobileBytes - a.mobileBytes;
+        mobilePackets += b.mobilePackets - a.mobilePackets;
       }
       if (!a.plugged && !b.plugged && a.chargeUah > 0 && b.chargeUah > 0) {
         batteryMs += ms;
@@ -129,8 +141,10 @@ class _Period {
   int heldAwakeMs = 0;
   int keepAlives = 0;
   int incomingWakes = 0;
+  int wifiMs = 0;
   int wifiPackets = 0;
   int wifiBytes = 0;
+  int mobileMs = 0;
   int mobilePackets = 0;
   int mobileBytes = 0;
   int batteryMs = 0;
@@ -143,11 +157,13 @@ class _Period {
   double get processHours => processMs / 3600000;
   double get batteryHours => batteryMs / 3600000;
   double get powerHours => powerMs / 3600000;
+  double get wifiHours => wifiMs / 3600000;
+  double get mobileHours => mobileMs / 3600000;
 }
 
 /// The Battery tab of Statistics. What RetroShare does to the battery: its
-/// own activity, the battery of the whole phone and, when adb granted the
-/// permissions, what Android charges to the application; over the last time
+/// own activity, the battery of the whole phone and, when Android lets the
+/// application read it, what Android charges to it; over the last time
 /// in background, 24 hours and 7 days. Pulled down, it measures again.
 class EnergyView extends StatefulWidget {
   const EnergyView({super.key});
@@ -162,7 +178,6 @@ class _EnergyViewState extends State<EnergyView> {
   bool _loading = true;
   bool _available = true;
   bool _powerPermissions = false;
-  String _packageName = '';
   List<_Period> _periods = const [];
 
   @override
@@ -177,7 +192,6 @@ class _EnergyViewState extends State<EnergyView> {
     try {
       _powerPermissions =
           await _channel.invokeMethod<bool>('powerPermissions') ?? false;
-      _packageName = await _channel.invokeMethod<String>('packageName') ?? '';
       // The service writes a fresh line; reading the system's battery
       // statistics for it takes a few seconds when permitted.
       final asked = await _channel.invokeMethod<bool>('sample') ?? false;
@@ -257,7 +271,6 @@ class _EnergyViewState extends State<EnergyView> {
             )
           else
             for (final period in _periods) _periodCard(period),
-          if (_available && !_powerPermissions && !_loading) _grantCard(),
         ],
       ),
     );
@@ -307,15 +320,10 @@ class _EnergyViewState extends State<EnergyView> {
           '${_decimal(p.incomingWakes / p.processHours)} /h',
         );
       }
-      row(
-        'Wi-Fi',
-        '${_decimal(p.wifiPackets / p.hours)} packets/h, '
-            '${_decimal(p.wifiBytes / 1000 / p.hours)} kB/h',
-      );
+      row('Wi-Fi', _traffic(p.wifiPackets, p.wifiBytes, p.wifiHours));
       row(
         'Mobile network',
-        '${_decimal(p.mobilePackets / p.hours)} packets/h, '
-            '${_decimal(p.mobileBytes / 1000 / p.hours)} kB/h',
+        _traffic(p.mobilePackets, p.mobileBytes, p.mobileHours),
       );
 
       header('Battery of the phone, every application');
@@ -333,13 +341,17 @@ class _EnergyViewState extends State<EnergyView> {
         );
       }
 
-      header('RetroShare, as Android counts it');
-      if (p.powerMs <= 0) {
-        row('Used', _powerPermissions ? 'not measured yet' : 'not permitted');
-      } else {
-        row('Counted over', _duration(p.powerMs));
-        row('Used', '${_decimal(p.appMah)} mAh');
-        row('Average', '${_decimal(p.appMah / p.powerHours)} mAh/h');
+      // Android shows what it charges to each application only to an
+      // application allowed to read it; without that, the section is left out.
+      if (_powerPermissions) {
+        header('RetroShare, as Android counts it');
+        if (p.powerMs <= 0) {
+          row('Used', 'not measured yet');
+        } else {
+          row('Counted over', _duration(p.powerMs));
+          row('Used', '${_decimal(p.appMah)} mAh');
+          row('Average', '${_decimal(p.appMah / p.powerHours)} mAh/h');
+        }
       }
     }
 
@@ -366,23 +378,12 @@ class _EnergyViewState extends State<EnergyView> {
     );
   }
 
-  Widget _grantCard() {
-    final theme = Theme.of(context);
-    return Card(
-      elevation: 0,
-      color: theme.colorScheme.surfaceContainerHighest,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: SelectableText(
-          'Android keeps to itself what it charges to each application. '
-          'To show it here, grant it once from a computer:\n\n'
-          'adb shell pm grant $_packageName android.permission.BATTERY_STATS\n'
-          'adb shell pm grant $_packageName android.permission.DUMP',
-          style: theme.textTheme.bodySmall,
-        ),
-      ),
-    );
-  }
+  /// Per hour of the time the counters cover, which is the whole period
+  /// once the lines carry them.
+  static String _traffic(int packets, int bytes, double hours) => hours > 0
+      ? '${_decimal(packets / hours)} packets/h, '
+          '${_decimal(bytes / 1000 / hours)} kB/h'
+      : '-';
 
   static String _decimal(double value) =>
       value.isFinite ? value.toStringAsFixed(2) : '-';
