@@ -10,6 +10,7 @@ import 'package:retroshare/common/quit.dart';
 import 'package:retroshare/provider/auth.dart';
 import 'package:retroshare/provider/friend_location.dart';
 import 'package:retroshare/provider/room.dart';
+import 'package:retroshare/common/login_timing.dart';
 import 'package:retroshare/provider/subscribed.dart';
 import 'package:retroshare/routes.dart';
 import 'package:retroshare/ui/gxs/gxs_groups_screen.dart';
@@ -184,6 +185,7 @@ class HomeScreenState extends State<HomeScreen> {
   ) async {
     try {
       await step();
+      LoginTiming.step(name);
       return true;
     } catch (e) {
       debugPrint('Data loading: $name failed: $e');
@@ -191,16 +193,19 @@ class HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  /// Loads rooms, identities, friends and invitations, each on its own. The
-  /// providers are looked up before the first await: the screen may be gone
-  /// by the time a step ends.
-  Future<List<String>> _loadData(BuildContext context) async {
+  /// Loads rooms (unless [withRooms] is false), identities, friends and
+  /// invitations, each on its own. The providers are looked up before the
+  /// first await: the screen may be gone by the time a step ends.
+  Future<List<String>> _loadData(
+    BuildContext context, {
+    bool withRooms = true,
+  }) async {
     final chatLobby = Provider.of<ChatLobby>(context, listen: false);
     final roomChat = Provider.of<RoomChatLobby>(context, listen: false);
     final friends = Provider.of<FriendLocations>(context, listen: false);
     final failed = <String>[];
     for (final (name, step) in <(String, Future<void> Function())>[
-      ('chat rooms', chatLobby.fetchAndUpdate),
+      if (withRooms) ('chat rooms', chatLobby.fetchAndUpdate),
       ('identities', roomChat.fetchAndUpdate),
       ('friends', friends.fetchfriendLocation),
       ('invitations', chatLobby.checkForNewInvites),
@@ -216,14 +221,25 @@ class HomeScreenState extends State<HomeScreen> {
       _isLoading = true;
     });
 
+    LoginTiming.step('home screen');
     final authToken =
         Provider.of<AccountCredentials>(context, listen: false).authtoken;
-    final failed = await _loadData(context);
-    if (mounted) {
-      await _loadStep('badge', () => BadgeHelper.updateAppBadge(context));
+    final chatLobby = Provider.of<ChatLobby>(context, listen: false);
+    final failed = <String>[];
+
+    // The home waits only for the chat rooms, what it shows first. The live
+    // chat events come next, so that no message is missed, then the rest
+    // loads behind the home: identities, friends, invitations, badge.
+    if (!await _loadStep('chat rooms', chatLobby.fetchAndUpdate)) {
+      failed.add('chat rooms');
     }
+    if (!mounted) return;
+    setState(() {
+      _isLoading = false;
+    });
+
     // The live chat events are registered whatever failed above.
-    if (mounted && authToken != null && !_isEventRegistered) {
+    if (authToken != null && !_isEventRegistered) {
       final registered = await _loadStep(
         'chat events',
         () => registerChatEvent(context, authToken),
@@ -234,16 +250,16 @@ class HomeScreenState extends State<HomeScreen> {
         failed.add('chat events');
       }
     }
-
     if (!mounted) return;
-    setState(() {
-      _isLoading = false;
-    });
-    if (failed.isNotEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Could not load: ${failed.join(', ')}')),
-      );
-    }
+    failed.addAll(await _loadData(context, withRooms: false));
+    if (!mounted) return;
+    await _loadStep('badge', () => BadgeHelper.updateAppBadge(context));
+
+    LoginTiming.end('home loaded');
+    if (!mounted || failed.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text('Could not load: ${failed.join(', ')}')),
+    );
   }
 
   Future<void> fetchdata(BuildContext context) async {
