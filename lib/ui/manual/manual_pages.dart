@@ -198,6 +198,12 @@ the posts of those you subscribe to. The app reads them; it does not post.
 Both services are off at first: synchronizing them costs data, battery and
 storage, channels most of all. Each page has a button to turn its service
 on; [Permissions](permissions.md) turns them off again.
+
+New posts come from your friends by themselves. Pulling a list, a forum or
+a channel down asks the friends online for news at once; RetroShare does it
+for a whole service, so one forum pulled down asks about every forum you
+follow. **Sync all**, above the lists, asks for the forums and the channels
+together.
 ''',
   'homes': '''
 # Bases
@@ -259,7 +265,8 @@ What this costs is shown in [Statistics](statistics.md), tab **Battery**.
 - **Appearance**: the theme, light, dark or the one of the device.
 - **Permissions**: the services of the node, see
   [Permissions](permissions.md).
-- **RhizoLink**: the versions of the app and of its libraries.
+- **About**: the versions of the app and of its libraries, and its
+  [Updates](updates.md).
 
 ## Network
 
@@ -347,5 +354,25 @@ What RhizoLink costs the phone, over the last time in background, the last
 
 The figures build up while RhizoLink runs: they are taken each time the
 phone wakes up anyway, never by waking it.
+''',
+  'updates': '''
+# Updates
+
+New versions of the app are posted in the channel **RhizoLink Updates**,
+which the app follows by itself. Preferences, About, **Updates** shows the
+installed version and the latest one; **Update** installs the latest after
+you confirm (the app closes for it), **Refresh** looks at the channel
+again. With **Automatic updates** on, the app downloads a new version by
+itself, on Wi-Fi or mobile data, and a notification says so; it is
+installed only by Update.
+
+- The first time, Android asks you to allow the app to install apps.
+- Android installs the new version only if it is signed with the same key
+  as the installed app, and asks you to confirm it, unless it lets the app
+  update itself (Android 12 and later, once the app installed itself).
+- The app closes when the new version replaces it; a notification opens it
+  again.
+- The channel reaches the phone from your friends, once **Channels** is on
+  in [Permissions](permissions.md).
 ''',
 };
