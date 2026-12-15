@@ -142,7 +142,7 @@ class MainActivity : FlutterActivity() {
                     // Quit, once the service has stopped: the app leaves the
                     // recent apps list.
                     result.success(true)
-                    finishAndRemoveTask()
+                    finishAndRemoveTaskWhenCoreGone()
                 }
                 // "Stay logged in on this device": the node's password.
                 "secretSet" -> {
