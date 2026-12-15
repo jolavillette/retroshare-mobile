@@ -31,8 +31,18 @@ object AppUpdate {
     const val NOTIFICATION_CHANNEL = "app_updates"
     private const val NOTIFICATION_ID = 0x5551
 
+    /** The app's end of the channel, to tell its updates page what the installer answered. */
+    private var channel: MethodChannel? = null
+
+    /** The installer refused the APK, or the user cancelled it: the updates page offers Update again. */
+    fun installFailed(message: String) {
+        Handler(Looper.getMainLooper()).post { channel?.invokeMethod("installFailed", message) }
+    }
+
     fun registerChannel(engine: FlutterEngine, context: Context) {
-        MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
+        val ch = MethodChannel(engine.dartExecutor.binaryMessenger, CHANNEL_NAME)
+        channel = ch
+        ch.setMethodCallHandler { call, result ->
             when (call.method) {
                 "packageInfo" -> result.success(packageInfo(context))
                 "openInstallSettings" -> {
@@ -148,6 +158,12 @@ class AppUpdateReceiver : BroadcastReceiver() {
         when (intent.action) {
             AppUpdate.ACTION_STATUS -> {
                 val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                if (status != PackageInstaller.STATUS_SUCCESS && status != PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                    AppUpdate.installFailed(
+                        intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                            ?: "Android refused the APK (status $status).",
+                    )
+                }
                 if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
                     @Suppress("DEPRECATION")
                     val confirm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
