@@ -61,7 +61,18 @@ class RsServiceControl {
     return _startFuture!;
   }
 
+  static bool _quitting = false;
+
+  /// Android: stops the core, then the app (CoreProcess.kt). From here on
+  /// nothing starts the core again: the pages behind the dialog go on calling
+  /// it, and a call that finds it down asks for a start.
+  static Future<void> quit() async {
+    _quitting = true;
+    await rsPlatform.invokeMethod<bool>('quit');
+  }
+
   static Future<bool> _doStartRetroshare() async {
+    if (_quitting) return false;
     await applyCoreAddress();
 
     try {
@@ -115,9 +126,27 @@ class RsServiceControl {
       print('Failed to invoke RS start: $err');
     }
 
+    final waiting = Stopwatch()..start();
+    var killed = false;
     for (var attempts = 20; attempts > 0; attempts--) {
       print('Starting Retroshare Service. Attempts countdown $attempts');
       await Future.delayed(const Duration(seconds: 2));
+      if (_quitting) return false;
+      // The core answers within seconds of its start. A process left by an
+      // earlier run and stuck in its shutdown never does, and Android starts
+      // the core in that same process: it is killed, and a new one started.
+      if (Platform.isAndroid && !killed && waiting.elapsed.inSeconds >= 20) {
+        killed = true;
+        attempts += 10;
+        try {
+          if (!await _isRsApiReachable()) {
+            await rsPlatform.invokeMethod<bool>('killCore');
+            await rsPlatform.invokeMethod('start');
+          }
+        } catch (err) {
+          print('Failed to replace the RS service: $err');
+        }
+      }
       try {
         if (await _isRsApiReachable()) return true;
       } catch (_) {}
@@ -151,6 +180,10 @@ class RsServiceControl {
           }
           if (!apiReachable && !serviceRunning) return;
           await Future.delayed(const Duration(milliseconds: 500));
+        }
+        if (Platform.isAndroid &&
+            (await rsPlatform.invokeMethod<bool>('killCore') ?? false)) {
+          return;
         }
         throw Exception('The service did not stop after 30 seconds');
       }
