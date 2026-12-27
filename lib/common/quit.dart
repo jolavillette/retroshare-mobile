@@ -57,14 +57,9 @@ Future<void> confirmAndQuit(BuildContext context) async {
     ),
   );
   try {
-    await mobile_service.RsServiceControl.stopRetroshare();
+    await mobile_service.RsServiceControl.quit();
   } catch (e) {
-    debugPrint('Quit: could not stop the service: $e');
-  }
-  try {
-    await mobile_service.rsPlatform.invokeMethod<bool>('removeTask');
-  } catch (e) {
-    debugPrint('Quit: could not leave the recent apps list: $e');
+    debugPrint('Quit: could not stop the core: $e');
     await SystemNavigator.pop();
   }
 }

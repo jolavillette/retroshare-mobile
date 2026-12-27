@@ -83,7 +83,7 @@ class MainActivity : FlutterActivity() {
         // Recover a backend that Android stopped while the UI process remained
         // cached. Foreground-service starts are allowed while this activity is
         // visible.
-        if (!RetroShareServiceAndroid.isRunning(applicationContext)) {
+        if (!CoreProcess.quitting && !RetroShareServiceAndroid.isRunning(applicationContext)) {
             try {
                 RetroShareServiceAndroid.start(applicationContext)
             } catch (_: Exception) {
@@ -98,6 +98,8 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun configureFlutterEngine(@NonNull flutterEngine: FlutterEngine) {
+        // The app is opened: a Quit that was ending is over.
+        CoreProcess.quitting = false
         super.configureFlutterEngine(flutterEngine)
         EnergyLog.registerChannel(flutterEngine, applicationContext)
         AppUpdate.registerChannel(flutterEngine, applicationContext)
@@ -109,7 +111,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {
                 "start" -> {
-                    if (!activityResumed) {
+                    if (!activityResumed || CoreProcess.quitting) {
                         result.success(false)
                         return@setMethodCallHandler
                     }
@@ -124,6 +126,11 @@ class MainActivity : FlutterActivity() {
                     RetroShareServiceAndroid.stop(applicationContext)
                     result.success(true)
                 }
+                // A core that does not answer, or does not stop.
+                "killCore" -> Thread {
+                    val gone = CoreProcess.kill(applicationContext)
+                    runOnUiThread { result.success(gone) }
+                }.start()
                 // The port this application's core listens on.
                 "jsonApiPort" -> result.success(CorePort.JSON_API)
                 "restart" -> {
@@ -138,11 +145,9 @@ class MainActivity : FlutterActivity() {
                 "isRunning" -> {
                     result.success(RetroShareServiceAndroid.isRunning(applicationContext))
                 }
-                "removeTask" -> {
-                    // Quit, once the service has stopped: the app leaves the
-                    // recent apps list.
+                "quit" -> {
                     result.success(true)
-                    finishAndRemoveTaskWhenCoreGone()
+                    CoreProcess.quit(this)
                 }
                 // "Stay logged in on this device": the node's password.
                 "secretSet" -> {
