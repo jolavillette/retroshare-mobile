@@ -5,7 +5,7 @@ channels and files, between friends, with no central server. The phone connects
 only to the nodes of the people you added as friends, and every connection is
 encrypted. It runs on Android; the iOS app is in development.
 
-This repository is a fork of [RetroShare/rs-mobile](https://github.com/RetroShare/rs-mobile),
+This repository is a fork of [RetroShare/retroshare-mobile-v2](https://github.com/RetroShare/retroshare-mobile-v2),
 the Flutter app of RetroShare. Its branch `combo` is the mobile app of RetroShare
 Bleeding Edge. Its core is the library of Bleeding Edge, the branch `bleeding-edge` of
 [jolavillette/libretroshare](https://github.com/jolavillette/libretroshare), built for
