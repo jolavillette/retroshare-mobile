@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_html/flutter_html.dart';
+import 'package:retroshare/common/html_table.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/post_text.dart';
 import 'package:retroshare/common/retroshare_links.dart';
@@ -26,66 +27,72 @@ class GxsBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SelectionArea(
-      child: Html(
-        data: linkifyHtml(postTextToHtml(html)),
-        shrinkWrap: true,
-        onLinkTap: (url, attributes, element) {
-          if (url != null) openMessageLink(context, url);
-        },
-        extensions: [
-          MatcherExtension(
-            matcher: (context) =>
-                context.elementName == 'a' &&
-                _fileLink(context.attributes['href']) != null,
-            builder: (context) {
-              final (name, size, hash) =
-                  _fileLink(context.attributes['href'])!;
-              return FileAttachmentWidget(
-                name: name,
-                size: size,
-                hash: hash,
-                isIncoming: true,
-              );
-            },
-          ),
-          MatcherExtension(
-            matcher: (context) =>
-                context.elementName == 'a' &&
-                isPageRetroShareLink(context.attributes['href']),
-            builder: (extension) {
-              final href = extension.attributes['href']!;
-              final text = extension.element?.text.trim() ?? '';
-              return GestureDetector(
-                onTap: () => openMessageLink(context, href),
-                onLongPress: () => showRetroShareLinkMenu(context, href),
-                child: Text(
-                  text.isEmpty ? href : text,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    decoration: TextDecoration.underline,
-                  ),
+      child: _body(context, linkifyHtml(postTextToHtml(html))),
+    );
+  }
+
+  /// Used again for each cell of a table.
+  Widget _body(BuildContext context, String data) {
+    return Html(
+      data: data,
+      shrinkWrap: true,
+      onLinkTap: (url, attributes, element) {
+        if (url != null) openMessageLink(context, url);
+      },
+      extensions: [
+        tableExtension((cell) => _body(context, cell)),
+        MatcherExtension(
+          matcher: (context) =>
+              context.elementName == 'a' &&
+              _fileLink(context.attributes['href']) != null,
+          builder: (context) {
+            final (name, size, hash) =
+                _fileLink(context.attributes['href'])!;
+            return FileAttachmentWidget(
+              name: name,
+              size: size,
+              hash: hash,
+              isIncoming: true,
+            );
+          },
+        ),
+        MatcherExtension(
+          matcher: (context) =>
+              context.elementName == 'a' &&
+              isPageRetroShareLink(context.attributes['href']),
+          builder: (extension) {
+            final href = extension.attributes['href']!;
+            final text = extension.element?.text.trim() ?? '';
+            return GestureDetector(
+              onTap: () => openMessageLink(context, href),
+              onLongPress: () => showRetroShareLinkMenu(context, href),
+              child: Text(
+                text.isEmpty ? href : text,
+                style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  decoration: TextDecoration.underline,
                 ),
+              ),
+            );
+          },
+        ),
+        TagExtension(
+          tagsToExtend: {'img'},
+          builder: (extensionContext) {
+            final src = extensionContext.attributes['src'];
+            if (src == null || !src.contains('base64,')) {
+              return const SizedBox.shrink();
+            }
+            try {
+              return GxsPicture(
+                base64Decode(src.split('base64,').last.trim()),
               );
-            },
-          ),
-          TagExtension(
-            tagsToExtend: {'img'},
-            builder: (extensionContext) {
-              final src = extensionContext.attributes['src'];
-              if (src == null || !src.contains('base64,')) {
-                return const SizedBox.shrink();
-              }
-              try {
-                return GxsPicture(
-                  base64Decode(src.split('base64,').last.trim()),
-                );
-              } on FormatException {
-                return const Icon(Icons.broken_image);
-              }
-            },
-          ),
-        ],
-      ),
+            } on FormatException {
+              return const Icon(Icons.broken_image);
+            }
+          },
+        ),
+      ],
     );
   }
 }
