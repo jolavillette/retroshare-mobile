@@ -17,9 +17,9 @@ The app is in development: test builds only.
 
 | Branch | Content |
 |---|---|
-| `combo` | the Bleeding Edge app: the official `master` with our branches merged, rebuilt at each update |
+| `combo` | the Bleeding Edge app: `master` with our branches merged, rebuilt at each update |
 | `fix/...`, `feature/...` | one branch per change, all merged in `combo` |
-| `master` | the official `master` that `combo` starts from |
+| `master` | the commit `combo` starts from |
 
 ## Features
 
@@ -57,7 +57,7 @@ follow [flutter.dev](https://docs.flutter.dev/install/manual)):
 
 Then the sources:
 
-    git clone -b combo https://github.com/jolavillette/rs-mobile.git ~/rs-mobile
+    git clone -b combo https://github.com/jolavillette/retroshare-mobile.git ~/retroshare-mobile
 
 `flutter pub upgrade retroshare_api_wrapper`, below, fetches the Dart API wrapper
 the app talks to its core with, the branch `combo` of
@@ -94,7 +94,7 @@ The result is `build/outputs/aar/libretroshare-MinApiLevel24-debug.aar`.
 
     yes | ~/Android/sdk/cmdline-tools/latest/bin/sdkmanager --sdk_root="$HOME/Android/sdk" \
       "platforms;android-36" "build-tools;36.0.0" "ndk;28.2.13676358" "cmake;3.22.1"
-    cd ~/rs-mobile
+    cd ~/retroshare-mobile
     mkdir -p android/app/libs
     cp ~/libretroshare/build/outputs/aar/libretroshare-MinApiLevel24-debug.aar android/app/libs/
     sed -i "s|^\( *\)implementation \"org\.retroshare\.service:libretroshare.*\"|\1implementation files('libs/libretroshare-MinApiLevel24-debug.aar')|" \
@@ -136,8 +136,8 @@ number of compile jobs.
 
 **2. The app**, with that library:
 
-    cp -R ~/rs-ios-core ~/rs-mobile/ios/RetroShareCore
-    cd ~/rs-mobile
+    cp -R ~/rs-ios-core ~/retroshare-mobile/ios/RetroShareCore
+    cd ~/retroshare-mobile
     flutter pub upgrade retroshare_api_wrapper
     flutter build ios --simulator --debug
 
