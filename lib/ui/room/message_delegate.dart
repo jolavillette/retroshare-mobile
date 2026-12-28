@@ -13,6 +13,7 @@ import 'package:provider/provider.dart';
 import 'package:retroshare/common/chat_receipts.dart';
 import 'package:retroshare/common/file_link_menu.dart';
 import 'package:retroshare/common/finished_download.dart';
+import 'package:retroshare/common/html_table.dart';
 import 'package:retroshare/common/image_actions.dart';
 import 'package:retroshare/common/nickname_color.dart';
 import 'package:retroshare/common/retroshare_links.dart';
@@ -400,6 +401,177 @@ class MessageDelegate extends StatelessWidget {
     // A web address written as plain text is a link too, as on the desktop.
     processedContent = linkifyHtml(processedContent);
 
+    // Used again for each cell of a table.
+    Widget html(String data) =>
+        Html(
+      data: data,
+      shrinkWrap: true,
+      onLinkTap: (url, attributes, element) {
+        if (url != null) openMessageLink(context, url);
+      },
+      extensions: [
+        tableExtension(html),
+      TagExtension(
+        tagsToExtend: {'img'},
+        builder: (extensionContext) {
+          final src = extensionContext.attributes['src'];
+          if (src != null && src.contains('base64,')) {
+            try {
+              final base64Data = src.split('base64,').last;
+              final decodedBytes = base64Decode(base64Data.trim());
+              final isSticker =
+                  extensionContext.attributes['data-rs-sticker'] == '1' ||
+                      extensionContext.attributes['alt'] == 'Sticker';
+              final image = Image.memory(
+                decodedBytes,
+                width: isSticker ? 180 : null,
+                height: isSticker ? 180 : null,
+                fit: BoxFit.contain,
+                gaplessPlayback: true,
+                errorBuilder: (context, error, stackTrace) {
+                  debugPrint('Error building image: $error');
+                  return const Icon(Icons.broken_image);
+                },
+              );
+              return GestureDetector(
+                onTap: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (context) => FullScreenPictureViewer(
+                        imageBytes: decodedBytes,
+                      ),
+                    ),
+                  );
+                },
+                onLongPress: () => showImageActions(context, decodedBytes),
+                child: isSticker
+                    ? SizedBox(width: 180, height: 180, child: image)
+                    : image,
+              );
+            } catch (e) {
+              debugPrint('Error decoding base64 image: $e');
+            }
+          }
+          return const SizedBox.shrink();
+        },
+      ),
+      TagExtension(
+        tagsToExtend: {'a'},
+        builder: (extensionContext) {
+          final href = extensionContext.attributes['href'];
+          if (href != null &&
+              (href.contains('retroshare://file') ||
+                  href.contains('retroshare://extra'))) {
+            var name = 'Unknown file';
+            var size = 0;
+            var hash = '';
+            List<int>? waveform;
+
+            if (href.startsWith('retroshare://file?') ||
+                href.startsWith('retroshare://extra?')) {
+              try {
+                final uri = Uri.parse(href);
+                name = Uri.decodeComponent(
+                    uri.queryParameters['name'] ?? 'Unknown file');
+                size = int.tryParse(uri.queryParameters['size'] ?? '0') ?? 0;
+                hash = uri.queryParameters['hash'] ?? '';
+                final waveformStr = uri.queryParameters['waveform'];
+                if (waveformStr != null && waveformStr.isNotEmpty) {
+                  waveform = waveformStr
+                      .split(',')
+                      .map((s) => int.tryParse(s) ?? 0)
+                      .toList();
+                }
+              } catch (e) {
+                debugPrint('Error parsing retroshare link Uri: $e');
+              }
+            } else if (href.contains('|')) {
+              final parts = href.split('|');
+              if (parts.length >= 4) {
+                name = parts[1];
+                size = int.tryParse(parts[2]) ?? 0;
+                hash = parts[3];
+              }
+            }
+
+            if (hash.isNotEmpty) {
+              final isVoice =
+                  name.startsWith('voice_msg_') || name.endsWith('.m4a');
+              if (isVoice) {
+                return VoiceMessageWidget(
+                  name: name,
+                  size: size,
+                  hash: hash,
+                  isIncoming: isIncoming,
+                  waveform: waveform,
+                );
+              }
+              return FileAttachmentWidget(
+                name: name,
+                size: size,
+                hash: hash,
+                isIncoming: isIncoming,
+              );
+            }
+          }
+          final text = extensionContext.element?.text ?? href ?? '';
+          final link = Text(
+            text,
+            style: TextStyle(
+              color: textColor ??
+                  (!isIncoming
+                      ? Theme.of(context).colorScheme.onPrimaryContainer
+                      : Theme.of(context).colorScheme.onSecondaryContainer),
+              decoration: TextDecoration.underline,
+            ),
+          );
+          // This builder draws every link that is not a file, so the tap
+          // is handled here: onLinkTap never sees these links. A
+          // RetroShare link (identity, forum, channel, post...) also has a
+          // menu on a long press.
+          if (href == null) return link;
+          return GestureDetector(
+            onTap: () => openMessageLink(context, href),
+            onLongPress: isPageRetroShareLink(href)
+                ? () => showRetroShareLinkMenu(context, href)
+                : null,
+            child: link,
+          );
+        },
+      ),
+      ],
+    style: {
+      'body': Style(
+        margin: Margins.zero,
+        padding: HtmlPaddings.zero,
+        fontSize: FontSize(
+          emojiFontSize ??
+              Theme.of(context).textTheme.bodyMedium?.fontSize ??
+              14,
+        ),
+        color: textColor ??
+            (!isIncoming
+                ? Theme.of(context).colorScheme.onPrimaryContainer
+                : Theme.of(context).colorScheme.onSecondaryContainer),
+      ),
+      '.rs-file-link': Style(
+        margin: Margins.zero,
+        padding: HtmlPaddings.zero,
+        display: Display.block,
+      ),
+      '.rs-voice-link': Style(
+        margin: Margins.zero,
+        padding: HtmlPaddings.zero,
+        display: Display.block,
+      ),
+      'img': Style(
+        width: Width(100, Unit.percent),
+        height: Height.auto(),
+      ),
+    },
+    );
+
     // A long press selects text, with Quote first in the menu, then Android's
     // own Copy / Share / Select all, as in any messenger: the toolbar shows
     // its first entries only, the others go behind its three dots.
@@ -424,173 +596,7 @@ class MessageDelegate extends StatelessWidget {
           ],
         );
       },
-      child: Html(
-        data: processedContent,
-        shrinkWrap: true,
-        onLinkTap: (url, attributes, element) {
-          if (url != null) openMessageLink(context, url);
-        },
-        extensions: [
-        TagExtension(
-          tagsToExtend: {'img'},
-          builder: (extensionContext) {
-            final src = extensionContext.attributes['src'];
-            if (src != null && src.contains('base64,')) {
-              try {
-                final base64Data = src.split('base64,').last;
-                final decodedBytes = base64Decode(base64Data.trim());
-                final isSticker =
-                    extensionContext.attributes['data-rs-sticker'] == '1' ||
-                        extensionContext.attributes['alt'] == 'Sticker';
-                final image = Image.memory(
-                  decodedBytes,
-                  width: isSticker ? 180 : null,
-                  height: isSticker ? 180 : null,
-                  fit: BoxFit.contain,
-                  gaplessPlayback: true,
-                  errorBuilder: (context, error, stackTrace) {
-                    debugPrint('Error building image: $error');
-                    return const Icon(Icons.broken_image);
-                  },
-                );
-                return GestureDetector(
-                  onTap: () {
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(
-                        builder: (context) => FullScreenPictureViewer(
-                          imageBytes: decodedBytes,
-                        ),
-                      ),
-                    );
-                  },
-                  onLongPress: () => showImageActions(context, decodedBytes),
-                  child: isSticker
-                      ? SizedBox(width: 180, height: 180, child: image)
-                      : image,
-                );
-              } catch (e) {
-                debugPrint('Error decoding base64 image: $e');
-              }
-            }
-            return const SizedBox.shrink();
-          },
-        ),
-        TagExtension(
-          tagsToExtend: {'a'},
-          builder: (extensionContext) {
-            final href = extensionContext.attributes['href'];
-            if (href != null &&
-                (href.contains('retroshare://file') ||
-                    href.contains('retroshare://extra'))) {
-              var name = 'Unknown file';
-              var size = 0;
-              var hash = '';
-              List<int>? waveform;
-
-              if (href.startsWith('retroshare://file?') ||
-                  href.startsWith('retroshare://extra?')) {
-                try {
-                  final uri = Uri.parse(href);
-                  name = Uri.decodeComponent(
-                      uri.queryParameters['name'] ?? 'Unknown file');
-                  size = int.tryParse(uri.queryParameters['size'] ?? '0') ?? 0;
-                  hash = uri.queryParameters['hash'] ?? '';
-                  final waveformStr = uri.queryParameters['waveform'];
-                  if (waveformStr != null && waveformStr.isNotEmpty) {
-                    waveform = waveformStr
-                        .split(',')
-                        .map((s) => int.tryParse(s) ?? 0)
-                        .toList();
-                  }
-                } catch (e) {
-                  debugPrint('Error parsing retroshare link Uri: $e');
-                }
-              } else if (href.contains('|')) {
-                final parts = href.split('|');
-                if (parts.length >= 4) {
-                  name = parts[1];
-                  size = int.tryParse(parts[2]) ?? 0;
-                  hash = parts[3];
-                }
-              }
-
-              if (hash.isNotEmpty) {
-                final isVoice =
-                    name.startsWith('voice_msg_') || name.endsWith('.m4a');
-                if (isVoice) {
-                  return VoiceMessageWidget(
-                    name: name,
-                    size: size,
-                    hash: hash,
-                    isIncoming: isIncoming,
-                    waveform: waveform,
-                  );
-                }
-                return FileAttachmentWidget(
-                  name: name,
-                  size: size,
-                  hash: hash,
-                  isIncoming: isIncoming,
-                );
-              }
-            }
-            final text = extensionContext.element?.text ?? href ?? '';
-            final link = Text(
-              text,
-              style: TextStyle(
-                color: textColor ??
-                    (!isIncoming
-                        ? Theme.of(context).colorScheme.onPrimaryContainer
-                        : Theme.of(context).colorScheme.onSecondaryContainer),
-                decoration: TextDecoration.underline,
-              ),
-            );
-            // This builder draws every link that is not a file, so the tap
-            // is handled here: onLinkTap never sees these links. A
-            // RetroShare link (identity, forum, channel, post...) also has a
-            // menu on a long press.
-            if (href == null) return link;
-            return GestureDetector(
-              onTap: () => openMessageLink(context, href),
-              onLongPress: isPageRetroShareLink(href)
-                  ? () => showRetroShareLinkMenu(context, href)
-                  : null,
-              child: link,
-            );
-          },
-        ),
-        ],
-      style: {
-        'body': Style(
-          margin: Margins.zero,
-          padding: HtmlPaddings.zero,
-          fontSize: FontSize(
-            emojiFontSize ??
-                Theme.of(context).textTheme.bodyMedium?.fontSize ??
-                14,
-          ),
-          color: textColor ??
-              (!isIncoming
-                  ? Theme.of(context).colorScheme.onPrimaryContainer
-                  : Theme.of(context).colorScheme.onSecondaryContainer),
-        ),
-        '.rs-file-link': Style(
-          margin: Margins.zero,
-          padding: HtmlPaddings.zero,
-          display: Display.block,
-        ),
-        '.rs-voice-link': Style(
-          margin: Margins.zero,
-          padding: HtmlPaddings.zero,
-          display: Display.block,
-        ),
-        'img': Style(
-          width: Width(100, Unit.percent),
-          height: Height.auto(),
-        ),
-      },
-      ),
+      child: html(processedContent),
     );
   }
 
