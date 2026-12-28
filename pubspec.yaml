@@ -41,8 +41,8 @@ dependencies:
 
   retroshare_api_wrapper:
     git:
-      url: 'https://github.com/RetroShare/Retroshare-Wrapper.git'
-      ref: master
+      url: 'https://github.com/jolavillette/Retroshare-Wrapper.git'
+      ref: combo
 
   # Used to render chat messages
   flutter_html: 3.0.0

@@ -996,9 +996,9 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: master
-      resolved-ref: "50ed2381a248fdd4e269202bc320af950875792a"
-      url: "https://github.com/RetroShare/Retroshare-Wrapper.git"
+      ref: combo
+      resolved-ref: "ed76a3348066b7f27ee3db7f502115b45e417b99"
+      url: "https://github.com/jolavillette/Retroshare-Wrapper.git"
     source: git
     version: "0.1.0"
   rxdart:
