@@ -146,3 +146,9 @@ and install it there:
 
     open -a Simulator
     xcrun simctl install booted build/ios/iphonesimulator/Runner.app
+
+## Credits
+
+The app was written by [Avinash Kumar](https://github.com/Kumaravinash9),
+[defnax](https://github.com/defnax), [Cyril Soler](https://github.com/csoler) and the
+RetroShare contributors.
