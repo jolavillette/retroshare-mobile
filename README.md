@@ -152,3 +152,13 @@ and install it there:
 The app was written by [Avinash Kumar](https://github.com/Kumaravinash9),
 [defnax](https://github.com/defnax), [Cyril Soler](https://github.com/csoler) and the
 RetroShare contributors.
+
+## License
+
+RetroShare Mobile is free software: you can redistribute it and/or modify it under the terms of the GNU Affero General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version.
+
+It is distributed WITHOUT ANY WARRANTY. See the [LICENSE](LICENSE) file for the full text.
+
+Bundled third-party fonts, icons and libraries remain under their own licenses.
+
+SPDX-License-Identifier: `AGPL-3.0-or-later`
