@@ -6,8 +6,8 @@ only to the nodes of the people you added as friends, and every connection is
 encrypted. It runs on Android; the iOS app is in development.
 
 This repository is a fork of [RetroShare/retroshare-mobile-v2](https://github.com/RetroShare/retroshare-mobile-v2),
-the Flutter app of RetroShare. Its branch `combo` is the mobile app of RetroShare
-Bleeding Edge. Its core is the library of Bleeding Edge, the branch `bleeding-edge` of
+the Flutter app of RetroShare. Its branch `bleeding-edge` is the mobile app of
+RetroShare Bleeding Edge. Its core is the library of Bleeding Edge, the branch `bleeding-edge` of
 [jolavillette/libretroshare](https://github.com/jolavillette/libretroshare), built for
 the phone and run inside the app.
 
@@ -17,9 +17,9 @@ The app is in development: test builds only.
 
 | Branch | Content |
 |---|---|
-| `combo` | the Bleeding Edge app: `master` with our branches merged, rebuilt at each update |
-| `fix/...`, `feature/...` | one branch per change, all merged in `combo` |
-| `master` | the commit `combo` starts from |
+| `bleeding-edge` | the Bleeding Edge app: `master` with our branches merged, never rewritten |
+| `fix/...`, `feature/...` | one branch per change, all merged in `bleeding-edge` |
+| `master` | the official commit `bleeding-edge` is based on |
 
 ## Features
 
@@ -46,7 +46,7 @@ The app is in development: test builds only.
 ## Build
 
 Both apps need git, Flutter 3.41.9 (see `.tool-versions`) and the branch
-`combo`. Flutter on Linux, as flutter.dev installs it (on macOS,
+`bleeding-edge`. Flutter on Linux, as flutter.dev installs it (on macOS,
 follow [flutter.dev](https://docs.flutter.dev/install/manual)):
 
     sudo apt install -y git curl unzip xz-utils zip libglu1-mesa
@@ -57,7 +57,7 @@ follow [flutter.dev](https://docs.flutter.dev/install/manual)):
 
 Then the sources:
 
-    git clone -b combo https://github.com/jolavillette/retroshare-mobile.git ~/retroshare-mobile
+    git clone -b bleeding-edge https://github.com/jolavillette/retroshare-mobile.git ~/retroshare-mobile
 
 `flutter pub upgrade retroshare_api_wrapper`, below, fetches the Dart API wrapper
 the app talks to its core with, the branch `combo` of
