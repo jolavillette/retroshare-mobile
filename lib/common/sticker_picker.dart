@@ -48,11 +48,11 @@ class _StickerPickerState extends State<StickerPicker> {
   }
 
   Future<void> _importPack() async {
-    final result = await FilePicker.pickFiles(
+    final picked = await FilePicker.pickFile(
       type: FileType.custom,
       allowedExtensions: const ['zip'],
     );
-    final path = result?.files.single.path;
+    final path = picked?.path;
     if (path == null) return;
     if (mounted) setState(() => _loading = true);
     try {
