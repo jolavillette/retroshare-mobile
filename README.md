@@ -60,7 +60,7 @@ Then the sources:
     git clone -b bleeding-edge https://github.com/jolavillette/retroshare-mobile.git ~/retroshare-mobile
 
 `flutter pub upgrade retroshare_api_wrapper`, below, fetches the Dart API wrapper
-the app talks to its core with, the branch `combo` of
+the app talks to its core with, the branch `bleeding-edge` of
 [jolavillette/Retroshare-Wrapper](https://github.com/jolavillette/Retroshare-Wrapper).
 
 ### Android

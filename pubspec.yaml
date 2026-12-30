@@ -42,7 +42,7 @@ dependencies:
   retroshare_api_wrapper:
     git:
       url: 'https://github.com/jolavillette/Retroshare-Wrapper.git'
-      ref: combo
+      ref: bleeding-edge
 
   # Used to render chat messages
   flutter_html: 3.0.0

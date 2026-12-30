@@ -996,8 +996,8 @@ packages:
     dependency: "direct main"
     description:
       path: "."
-      ref: combo
-      resolved-ref: "ed76a3348066b7f27ee3db7f502115b45e417b99"
+      ref: bleeding-edge
+      resolved-ref: "4f700dc866624744a6146a2ddf313326385d8f02"
       url: "https://github.com/jolavillette/Retroshare-Wrapper.git"
     source: git
     version: "0.1.0"
