@@ -80,7 +80,11 @@ class GenericIdentityTabState extends State<GenericIdentityTab> {
       );
       if (!mounted) return;
       if (widget.isFirstId) {
-        await Navigator.pushReplacementNamed(context, '/home');
+        await Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/home',
+          (_) => false,
+        );
       } else {
         Navigator.pop(context);
       }

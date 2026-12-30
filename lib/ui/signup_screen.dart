@@ -100,12 +100,17 @@ class SignUpScreenState extends State<SignUpScreen> {
                   '/create_identity',
                   arguments: true,
                 )
-              : Navigator.pushReplacementNamed(context, '/home');
+              : Navigator.pushNamedAndRemoveUntil(
+                  context,
+                  '/home',
+                  (_) => false,
+                );
         });
       });
     } on HttpException {
       const errorMessage = 'Authentication failed';
       await errorShowDialog(errorMessage, 'Something went wrong', context);
+      _leaveLoadingPage();
     } catch (e) {
       debugPrint('Error creating account: $e');
       await errorShowDialog(
@@ -113,7 +118,13 @@ class SignUpScreenState extends State<SignUpScreen> {
         'Try to restart the app Again!',
         context,
       );
+      _leaveLoadingPage();
     }
+  }
+
+  /// Back from the loading page, which has no way out of its own, to this one.
+  void _leaveLoadingPage() {
+    if (mounted) Navigator.pop(context);
   }
 
   Widget _buildLogo() {
@@ -368,7 +379,7 @@ class SignUpScreenState extends State<SignUpScreen> {
                           );
                         } else {
                           await Navigator.of(screenContext)
-                              .pushReplacementNamed('/home');
+                              .pushNamedAndRemoveUntil('/home', (_) => false);
                         }
                       } catch (e) {
                         if (context.mounted) {

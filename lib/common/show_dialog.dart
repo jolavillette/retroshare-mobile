@@ -7,14 +7,13 @@ import 'package:retroshare/model/http_exception.dart';
 import 'package:retroshare/provider/identity.dart';
 import 'package:retroshare_api_wrapper/retroshare.dart' show Identity;
 
+// The button of these dialogs closes the dialog, and nothing else: a page to
+// leave with it is left by the caller.
+
 Future errorShowDialog(String title, String text, BuildContext context) {
   return CoolerAlerts.show(
     context: context,
     type: CoolAlertType.error,
-    onConfirmBtnTap: (context) {
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-    },
     title: title,
     text: text,
   );
@@ -28,10 +27,6 @@ Future successShowDialog(String title, String text, BuildContext context) {
   return CoolerAlerts.show(
     context: context,
     type: CoolAlertType.success,
-    onConfirmBtnTap: (context) {
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-    },
     title: title,
     text: text,
   );
@@ -41,10 +36,6 @@ Future warningShowDialog(String title, String text, BuildContext context) {
   return CoolerAlerts.show(
     context: context,
     type: CoolAlertType.warning,
-    onConfirmBtnTap: (context) {
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-      if (Navigator.canPop(context)) Navigator.of(context).pop();
-    },
     title: title,
     text: text,
   );
