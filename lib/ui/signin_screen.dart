@@ -81,7 +81,12 @@ class SignInScreenState extends State<SignInScreen> {
           arguments: true,
         );
       } else {
-        await Navigator.pushReplacementNamed(context, '/home');
+        // Alone: no way back from the home to this screen.
+        await Navigator.pushNamedAndRemoveUntil(
+          context,
+          '/home',
+          (_) => false,
+        );
       }
     } on HttpException catch (error) {
       if (!mounted) return;
