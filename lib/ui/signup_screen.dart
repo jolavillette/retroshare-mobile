@@ -278,12 +278,12 @@ class SignUpScreenState extends State<SignUpScreen> {
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
                   onPressed: () async {
-                    final result = await FilePicker.pickFiles(
+                    final picked = await FilePicker.pickFile(
                       type: FileType.custom,
                       allowedExtensions: ['asc'],
                     );
-                    if (result != null) {
-                      final file = File(result.files.single.path!);
+                    if (picked?.path != null) {
+                      final file = File(picked!.path!);
                       final content = await file.readAsString();
                       certController.text = content;
                     }

@@ -64,9 +64,11 @@ class MessagesTabState extends State<MessagesTab> {
   bool _showSearch = false;
   String _searchQuery = '';
   final ImagePicker _picker = ImagePicker();
-  File? _attachedImageFile;
-  String? _attachedImageBase64;
-  String? _attachedImageMimeType;
+
+  /// The images to send: the first goes with the text, each of the others in
+  /// a message of its own (a room's messages have a length limit).
+  final List<_AttachedImage> _attachedImages = [];
+  bool _sending = false;
 
   File? _attachedFile;
   String? _attachedFileName;
@@ -510,9 +512,9 @@ class MessagesTabState extends State<MessagesTab> {
     final prepared = await _prepareImage(bytes);
     if (prepared == null || !mounted) return;
     setState(() {
-      _attachedImageFile = file;
-      _attachedImageBase64 = base64.encode(prepared.bytes);
-      _attachedImageMimeType = prepared.mimeType;
+      _attachedImages.add(
+        _AttachedImage(file, base64.encode(prepared.bytes), prepared.mimeType),
+      );
     });
   }
 
@@ -537,20 +539,28 @@ class MessagesTabState extends State<MessagesTab> {
       // FilePicker gives us the untouched source file, allowing GIF detection
       // before an image picker can flatten its animation during compression.
       final result = await FilePicker.pickFiles(type: FileType.image);
-      if (result == null || result.files.single.path == null) {
+      if (result == null) {
         debugPrint('Image selection cancelled.');
         return;
       }
 
-      final picked = result.files.single;
-      final file = File(picked.path!);
-      final bytes = await file.readAsBytes();
-      final isGif = _hasGifSignature(bytes);
-
-      if (isGif) {
-        await _attachGif(file, picked.name, bytes);
-      } else {
-        await _attachImageBytes(file, bytes);
+      for (final picked in result.files) {
+        if (picked.path == null) continue;
+        final file = File(picked.path!);
+        final bytes = await file.readAsBytes();
+        if (!mounted) return;
+        if (!_hasGifSignature(bytes)) {
+          await _attachImageBytes(file, bytes);
+        } else if (result.files.length > 1 && !_fitsInline(bytes)) {
+          // It goes as a file, which takes the place of the images.
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text('${picked.name} is over 1 MB: send it alone.'),
+            ),
+          );
+        } else {
+          await _attachGif(file, picked.name, bytes);
+        }
       }
     } catch (e) {
       debugPrint('Error selecting gallery image: $e');
@@ -848,17 +858,17 @@ class MessagesTabState extends State<MessagesTab> {
   }
 
   Future<void> _pickFile() => _attach(() async {
-        final result = await FilePicker.pickFiles();
-        if (result == null || result.files.single.path == null) {
+        final picked = await FilePicker.pickFile();
+        if (picked == null || picked.path == null) {
           debugPrint('File selection cancelled.');
           return;
         }
 
-        final rawPath = result.files.single.path!;
-        final name = result.files.single.name;
-        final size = result.files.single.size;
-
-        await _prepareFileAttachment(File(rawPath), name, size);
+        await _prepareFileAttachment(
+          File(picked.path!),
+          picked.name,
+          picked.size,
+        );
       });
 
   Future<void> _attachFile(File file, String name, int size) =>
@@ -890,16 +900,15 @@ class MessagesTabState extends State<MessagesTab> {
 
   Future<void> _pickGif() async {
     try {
-      final result = await FilePicker.pickFiles(
+      final picked = await FilePicker.pickFile(
         type: FileType.custom,
         allowedExtensions: const ['gif'],
       );
-      if (result == null || result.files.single.path == null) {
+      if (picked == null || picked.path == null) {
         debugPrint('GIF selection cancelled.');
         return;
       }
 
-      final picked = result.files.single;
       final file = File(picked.path!);
       final bytes = await file.readAsBytes();
       await _attachGif(file, picked.name, bytes);
@@ -907,9 +916,7 @@ class MessagesTabState extends State<MessagesTab> {
       debugPrint('Error picking GIF: $e');
       if (mounted) {
         setState(() {
-          _attachedImageFile = null;
-          _attachedImageBase64 = null;
-          _attachedImageMimeType = null;
+          _attachedImages.clear();
           _attachedFile = null;
           _attachedFileName = null;
           _attachedFileSize = null;
@@ -926,19 +933,20 @@ class MessagesTabState extends State<MessagesTab> {
     }
   }
 
+  /// Whether a GIF goes inside the message, not as a file.
+  bool _fitsInline(Uint8List gifBytes) =>
+      widget.isPeerChat || gifBytes.length <= 1024 * 1024;
+
   Future<void> _attachGif(
     File file,
     String name,
     Uint8List gifBytes,
   ) async {
-    const inlineGifLimit = 1024 * 1024;
-
-    if (widget.isPeerChat || gifBytes.length <= inlineGifLimit) {
+    if (_fitsInline(gifBytes)) {
       if (!mounted) return;
       setState(() {
-        _attachedImageFile = file;
-        _attachedImageBase64 = base64.encode(gifBytes);
-        _attachedImageMimeType = 'image/gif';
+        _attachedImages
+            .add(_AttachedImage(file, base64.encode(gifBytes), 'image/gif'));
         _attachedFile = null;
         _attachedFileName = null;
         _attachedFileSize = null;
@@ -967,9 +975,7 @@ class MessagesTabState extends State<MessagesTab> {
     final normalizedPath = rawPath.replaceAll(r'\', '/');
 
     setState(() {
-      _attachedImageFile = null;
-      _attachedImageBase64 = null;
-      _attachedImageMimeType = null;
+      _attachedImages.clear();
       _attachedFile = file;
       _attachedFileName = name;
       _attachedFileSize = size;
@@ -1246,7 +1252,7 @@ class MessagesTabState extends State<MessagesTab> {
               },
             ),
           ),
-          if (_attachedImageFile != null)
+          if (_attachedImages.isNotEmpty)
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               color: Theme.of(context)
@@ -1255,49 +1261,24 @@ class MessagesTabState extends State<MessagesTab> {
                   .withAlpha(128),
               child: Row(
                 children: [
-                  Stack(
-                    clipBehavior: Clip.none,
-                    children: [
-                      ClipRRect(
-                        borderRadius: BorderRadius.circular(8),
-                        child: Image.file(
-                          _attachedImageFile!,
-                          height: 55,
-                          width: 55,
-                          fit: BoxFit.cover,
-                        ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(
+                        children: [
+                          for (final image in _attachedImages)
+                            _buildAttachedImage(image),
+                        ],
                       ),
-                      Positioned(
-                        right: -6,
-                        top: -6,
-                        child: InkWell(
-                          onTap: () {
-                            setState(() {
-                              _attachedImageFile = null;
-                              _attachedImageBase64 = null;
-                              _attachedImageMimeType = null;
-                            });
-                          },
-                          child: Container(
-                            padding: const EdgeInsets.all(2),
-                            decoration: const BoxDecoration(
-                              color: Colors.red,
-                              shape: BoxShape.circle,
-                            ),
-                            child: const Icon(
-                              Icons.close,
-                              size: 14,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
+                    ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      'Image attached (will be sent with your message)',
+                      _attachedImages.length == 1
+                          ? 'Image attached (will be sent with your message)'
+                          : '${_attachedImages.length} images attached '
+                              '(one message each)',
                       style: TextStyle(
                         fontSize: 12,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -1504,7 +1485,7 @@ class MessagesTabState extends State<MessagesTab> {
                           listenable: msgController,
                           builder: (context, _) {
                             final hasText = msgController.text.isNotEmpty;
-                            final hasAttachment = _attachedImageFile != null ||
+                            final hasAttachment = _attachedImages.isNotEmpty ||
                                 _attachedFile != null;
                             final canRecord = !(widget.isRoom ?? false);
                             if (hasText || hasAttachment || !canRecord) {
@@ -1633,10 +1614,60 @@ class MessagesTabState extends State<MessagesTab> {
     return '<span>$html</span>';
   }
 
+  /// The small picture of an image to send, with its remove button.
+  Widget _buildAttachedImage(_AttachedImage image) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, right: 10),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: Image.file(
+              image.file,
+              height: 55,
+              width: 55,
+              cacheHeight: 165,
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned(
+            right: -6,
+            top: -6,
+            child: InkWell(
+              onTap: _sending
+                  ? null
+                  : () => setState(() => _attachedImages.remove(image)),
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: const BoxDecoration(
+                  color: Colors.red,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(Icons.close, size: 14, color: Colors.white),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _sendMessage() async {
+    // A second tap while the images leave would send them twice.
+    if (_sending) return;
+    _sending = true;
+    try {
+      await _sendAttachedAndText();
+    } finally {
+      _sending = false;
+    }
+  }
+
+  Future<void> _sendAttachedAndText() async {
     final isRoomChat = widget.isRoom ?? false;
     final hasText = msgController.text.isNotEmpty;
-    final hasImage = _attachedImageBase64 != null;
+    final hasImage = _attachedImages.isNotEmpty;
     final hasFile = _attachedFileHash != null;
 
     if ((hasText || hasImage || hasFile) && widget.chat.chatId != null) {
@@ -1680,34 +1711,38 @@ class MessagesTabState extends State<MessagesTab> {
         }
 
         if (hasImage) {
-          final htmlImage =
-              "<img alt='Image' src='data:$_attachedImageMimeType;base64,$_attachedImageBase64'/>";
-          finalMessage =
-              htmlImage + (finalMessage.isNotEmpty ? '<br/>$finalMessage' : '');
+          finalMessage = _attachedImages.first.html +
+              (finalMessage.isNotEmpty ? '<br/>$finalMessage' : '');
         }
 
-        await Provider.of<RoomChatLobby>(context, listen: false).sendMessage(
-          widget.chat.chatId!,
-          finalMessage,
-          isRoomChat
-              ? ChatIdType.type3
-              : widget.isPeerChat
-                  ? ChatIdType.type1
-                  : ChatIdType.type2,
-        );
-        msgController.clear();
-        setState(() {
-          _attachedImageFile = null;
-          _attachedImageBase64 = null;
-          _attachedImageMimeType = null;
-
-          _attachedFile = null;
-          _attachedFileName = null;
-          _attachedFileSize = null;
-          _attachedFileHash = null;
-          _isHashingFile = false;
-          _recordedWaveformInt = [];
-        });
+        final lobby = Provider.of<RoomChatLobby>(context, listen: false);
+        final chatId = widget.chat.chatId!;
+        final chatType = isRoomChat
+            ? ChatIdType.type3
+            : widget.isPeerChat
+                ? ChatIdType.type1
+                : ChatIdType.type2;
+        await lobby.sendMessage(chatId, finalMessage, chatType);
+        // What is sent leaves the message field at once: after a failure
+        // further on, only the rest is still there to send.
+        if (hasImage) _attachedImages.removeAt(0);
+        if (mounted) {
+          msgController.clear();
+          setState(() {
+            _attachedFile = null;
+            _attachedFileName = null;
+            _attachedFileSize = null;
+            _attachedFileHash = null;
+            _isHashingFile = false;
+            _recordedWaveformInt = [];
+          });
+        }
+        // They all leave, the chat closed meanwhile or not.
+        while (_attachedImages.isNotEmpty) {
+          await lobby.sendMessage(chatId, _attachedImages.first.html, chatType);
+          _attachedImages.removeAt(0);
+          if (mounted) setState(() {});
+        }
       } catch (e) {
         debugPrint('Error sending message: $e');
         if (!mounted) return;
@@ -1731,6 +1766,18 @@ class MessagesTabState extends State<MessagesTab> {
     final secs = seconds % 60;
     return '${mins.toString().padLeft(2, '0')}:${secs.toString().padLeft(2, '0')}';
   }
+}
+
+/// An image made ready for the chat, not sent yet.
+class _AttachedImage {
+  const _AttachedImage(this.file, this.base64Data, this.mimeType);
+
+  final File file;
+  final String base64Data;
+  final String mimeType;
+
+  String get html =>
+      "<img alt='Image' src='data:$mimeType;base64,$base64Data'/>";
 }
 
 class _RecordingDot extends StatefulWidget {
