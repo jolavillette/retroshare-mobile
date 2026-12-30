@@ -269,8 +269,8 @@ Future<void> showLobbyInviteNotification(
 
   const androidPlatformChannelSpecifics = AndroidNotificationDetails(
     lobbyInviteNotificationChannel,
-    'RhizoLink Invites',
-    channelDescription: 'RhizoLink chat lobby invitations',
+    'RetroShare Invites',
+    channelDescription: 'RetroShare chat lobby invitations',
     importance: Importance.max,
     priority: Priority.high,
     color: Colors.purple,
@@ -301,7 +301,7 @@ Future<void> showInviteCopyNotification() async {
   await flutterLocalNotificationsPlugin.show(
     id: 1111,
     title: 'Invite copied!',
-    body: 'Your RhizoLink invite was copied to your clipboard',
+    body: 'Your RetroShare invite was copied to your clipboard',
     notificationDetails: platformChannelSpecifics,
   );
 }

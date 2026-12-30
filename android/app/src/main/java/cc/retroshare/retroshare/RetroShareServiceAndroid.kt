@@ -24,8 +24,8 @@ class RetroShareServiceAndroid : RsService() {
 
     private var wakeLock: PowerManager.WakeLock? = null
 
-    // The application's name as the launcher shows it: RhizoLink, or
-    // RhizoLink Debug for the debug build.
+    // The application's name as the launcher shows it: RetroShare, or
+    // RetroShare Debug for the debug build.
     private val appName: String
         get() = applicationInfo.loadLabel(packageManager).toString()
 

@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:retroshare/common/app_brand.dart';
 
-/// The desktop's logo: the symbol above the RHIZOLINK wordmark (see
+/// The desktop's logo: the symbol above the RETROSHARE wordmark (see
 /// AppBrand) and its tagline, as in the desktop's about box and start
-/// window. The wordmark is Lato with RHIZO in blue; LINK and the tagline are
-/// black on a
-/// light theme and light grey on a dark one, as the desktop's two logo
-/// pictures (logo_web_nobackground.png and its _black variant).
+/// window. The wordmark is Lato with RETRO in blue; SHARE and the tagline
+/// are black on a light theme and light grey on a dark one, as the desktop's
+/// two logo pictures (logo_web_nobackground.png and its _black variant).
 ///
 /// It scales to the room it is given. Its text sets no underline, as it
 /// flies between screens (Hero) outside any Material.

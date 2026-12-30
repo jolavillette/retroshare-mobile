@@ -284,7 +284,7 @@ class SignUpScreenState extends State<SignUpScreen> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 const Text(
-                  'Import an exported RhizoLink profile (.asc) and create a new node for it on this device.',
+                  'Import an exported RetroShare profile (.asc) and create a new node for it on this device.',
                 ),
                 const SizedBox(height: 16),
                 OutlinedButton.icon(
@@ -307,7 +307,7 @@ class SignUpScreenState extends State<SignUpScreen> {
                   controller: certController,
                   maxLines: 5,
                   decoration: const InputDecoration(
-                    hintText: 'Paste exported RhizoLink profile here...',
+                    hintText: 'Paste exported RetroShare profile here...',
                     border: OutlineInputBorder(),
                   ),
                 ),
