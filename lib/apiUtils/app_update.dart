@@ -16,8 +16,10 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 // The app updates itself from a RetroShare channel.
 //
-// Each new APK of the app is posted in the channel "RhizoLink Updates"
-// (local/tools/mobile/publish-apk-to-channel.sh on the node that builds it).
+// Each new APK of the app is posted in a channel, whose id the build gives
+// (--dart-define=RS_UPDATE_CHANNEL=<channel id>): "RetroShare Bleeding Edge
+// Updates" for the Bleeding Edge builds, the one their desktop packages
+// follow too.
 // A post starts with "key: value" lines that the apps read:
 //   platform: android
 //   package: <application id>
@@ -27,17 +29,18 @@ import 'package:shared_preferences/shared_preferences.dart';
 //
 // The app follows the channel. With "Automatic updates" on, it looks at its
 // newest posts after login, at each new post and every hour, and installs a
-// newer APK; otherwise Preferences > About > Updates does it. The download goes
+// newer APK; otherwise Preferences > Updates does it. The download goes
 // through RetroShare like any file of a channel post, then Android's
 // installer takes the APK: Android refuses an APK that is not signed with
 // the key of the installed app, whatever the channel holds.
 
-/// The channel of each application id that updates itself. An app whose id
-/// is not here (CLWS, a build made elsewhere) has no updates.
-const Map<String, String> _updateChannels = {
-  // "RhizoLink Updates", administered by morkitu.
-  'org.rhizolink.app.debug': 'ab824ec58dde0e96fc0359bb39459ca8',
-};
+/// The channel this build follows for its new versions; empty for a build
+/// made elsewhere, which has no updates.
+const String _updateChannel = String.fromEnvironment('RS_UPDATE_CHANNEL');
+
+/// Whether this app updates itself: an Android build with a channel.
+bool get hasUpdateChannel =>
+    !kIsWeb && Platform.isAndroid && _updateChannel.isNotEmpty;
 
 /// The version of this build, as the posts write it; empty for a build made
 /// without the build script.
@@ -185,8 +188,8 @@ Map<String, String> _header(String body) {
 /// the channel first if needed.
 Future<UpdateCheck> checkForUpdate(AuthToken token) async {
   final app = await InstalledApp.read();
-  final channelId = _updateChannels[app?.packageName];
-  if (app == null || channelId == null) {
+  const channelId = _updateChannel;
+  if (app == null || channelId.isEmpty) {
     return UpdateCheck(UpdateState.unsupported);
   }
   await _removeInstalledUpdateApks(token, channelId, app.packageName);
@@ -625,13 +628,10 @@ Future<bool> ensureCanInstall() async {
   return false;
 }
 
-/// Hands the APK to Android's installer. Android asks the user to confirm,
-/// unless it lets this app update itself silently (Android 12 and later,
-/// once this app installed itself). The app stops when the new version
-/// replaces it.
 /// Hands the APK to Android's installer: done once the installer has it, not
 /// once it is installed (the app is then replaced, or [installFailures] says
-/// why not).
+/// why not). Android asks the user to confirm, unless it lets this app update
+/// itself silently (Android 12 and later, once this app installed itself).
 Future<void> installUpdate(String path) =>
     _platform.invokeMethod<void>('install', {'path': path});
 
@@ -680,16 +680,16 @@ class AppUpdateWatch {
   static Timer? _soon;
 
   static void start(AuthToken token) {
+    if (!hasUpdateChannel) return;
     _token = token;
     // A new post in the channel of the updates is looked at at once (a few
     // seconds later, when the whole post is stored); the timer only catches
     // what the events missed.
     unawaited(_posts?.cancel());
     _posts = GxsChanges.of(token).listen((change) {
-      final channelId = _updateChannels[_packageName];
       if (change.kind == GxsContentKind.channels &&
           change.newPostId != null &&
-          (channelId == null || change.groupId == channelId)) {
+          change.groupId == _updateChannel) {
         _soon?.cancel();
         _soon = Timer(const Duration(seconds: 10), () => checkNow(always: true));
       }
@@ -700,13 +700,9 @@ class AppUpdateWatch {
     Timer(const Duration(minutes: 1), () => checkNow(always: true));
   }
 
-  /// This app's id, read once the platform answered; null before.
-  static String? _packageName;
-
   /// [always]: look even with the automatic updates off (after login and at
   /// a new post of the channel); then a newer APK is only announced.
   static Future<void> checkNow({bool always = false}) async {
-    _packageName ??= (await InstalledApp.read())?.packageName;
     final token = _token;
     if (token == null || _running) return;
     final auto = await autoUpdatesOn();

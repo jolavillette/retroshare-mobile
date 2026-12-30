@@ -7,8 +7,8 @@ import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/apiUtils/gxs_sync.dart';
 import 'package:retroshare/provider/auth.dart';
 
-/// Preferences > About > Updates: the switch of the automatic updates, the
-/// installed version and the newest one of the channel RhizoLink Updates,
+/// Preferences > Updates: the switch of the automatic updates, the
+/// installed version and the newest one of the channel of the updates,
 /// Update (after a confirmation: the app closes for it) and Refresh.
 class AppUpdateScreen extends StatefulWidget {
   const AppUpdateScreen({super.key});
@@ -84,7 +84,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text('Install ${update.version}?'),
-        content: const Text('RhizoLink closes for the update.'),
+        content: const Text('RetroShare closes for the update.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext, false),
@@ -128,7 +128,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
       if (mounted) {
         setState(() {
           _progress = null;
-          _status = 'Installing… RhizoLink closes in a moment.';
+          _status = 'Installing… RetroShare closes in a moment.';
         });
       }
       await installUpdate(path);
@@ -173,7 +173,7 @@ class _AppUpdateScreenState extends State<AppUpdateScreen> {
             onChanged: _auto == null ? null : _setAuto,
           ),
           const SizedBox(height: 8),
-          const Text('Source: channel RhizoLink Updates'),
+          const Text('Source: channel RetroShare Bleeding Edge Updates'),
           const SizedBox(height: 8),
           SelectableText('Installed: $installed'),
           const SizedBox(height: 8),

@@ -51,7 +51,7 @@ class _HomeTabState extends State<HomeTab> {
           : await RsPeers.getShortInvite(authToken);
       if (mounted) setState(() => _ownId = id);
     } catch (e) {
-      debugPrint('Cannot get my RhizoLink ID: $e');
+      debugPrint('Cannot get my RetroShare ID: $e');
     }
   }
 
@@ -70,7 +70,7 @@ class _HomeTabState extends State<HomeTab> {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text(
-          'RhizoLink ID copied. Send it to your friend however you like.',
+          'RetroShare ID copied. Send it to your friend however you like.',
         ),
       ),
     );
@@ -78,7 +78,7 @@ class _HomeTabState extends State<HomeTab> {
 
   Future<void> _share() async {
     await SharePlus.instance.share(
-      ShareParams(text: _ownId, title: 'My RhizoLink ID'),
+      ShareParams(text: _ownId, title: 'My RetroShare ID'),
     );
   }
 
@@ -87,7 +87,7 @@ class _HomeTabState extends State<HomeTab> {
       context: context,
       builder: (dialogContext) => AlertDialog(
         title: Text(
-          _longFormat ? 'My long RhizoLink ID' : 'My RhizoLink ID',
+          _longFormat ? 'My long RetroShare ID' : 'My RetroShare ID',
         ),
         content: SizedBox(
           width: 280,
@@ -158,15 +158,15 @@ class _HomeTabState extends State<HomeTab> {
           ],
         ),
         const SizedBox(height: RsScale.s5),
-        Text('Welcome to RhizoLink!', style: text.titleLarge),
+        Text('Welcome to RetroShare!', style: text.titleLarge),
         const SizedBox(height: RsScale.s1),
         Text(
-          'RhizoLink is an Open Source Cross-platform, Private and Secure '
+          'RetroShare is an Open Source Cross-platform, Private and Secure '
           'Decentralized Communication Platform.',
           style: text.bodyMedium,
         ),
         const SizedBox(height: RsScale.s5),
-        question('This is your RhizoLink ID. Copy and share with your friends!'),
+        question('This is your RetroShare ID. Copy and share with your friends!'),
         Align(
           alignment: Alignment.centerLeft,
           child: SegmentedButton<bool>(
@@ -221,7 +221,7 @@ class _HomeTabState extends State<HomeTab> {
           ],
         ),
         const SizedBox(height: RsScale.s5),
-        question('Did you receive a RhizoLink ID from your friend?'),
+        question('Did you receive a RetroShare ID from your friend?'),
         Align(
           alignment: Alignment.centerLeft,
           child: ElevatedButton.icon(

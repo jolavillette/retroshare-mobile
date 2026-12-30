@@ -610,7 +610,7 @@ void _openPerson(BuildContext context, String? pgpId, String? name) {
       .friendlist
       .firstWhereOrNull((l) => l.rsGpgId.toLowerCase() == pgpId.toLowerCase());
   if (friend == null) {
-    _say('${name ?? 'This person'} is not your friend: add their RhizoLink '
+    _say('${name ?? 'This person'} is not your friend: add their RetroShare '
         'ID to see them.');
     return;
   }

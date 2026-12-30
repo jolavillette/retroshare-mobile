@@ -74,7 +74,7 @@ class _NodeScreenState extends State<NodeScreen> {
             ? (await RsPeers.getOwnCert(authToken)).replaceAll('\n', '')
             : await RsPeers.getShortInvite(authToken);
       } catch (e) {
-        debugPrint('Error fetching the RhizoLink ID: $e');
+        debugPrint('Error fetching the RetroShare ID: $e');
       }
     }
     if (!mounted) return;
@@ -97,7 +97,7 @@ class _NodeScreenState extends State<NodeScreen> {
     showDialog<void>(
       context: context,
       builder: (context) => AlertDialog(
-        title: Text(_longFormat ? 'Long RhizoLink ID' : 'RhizoLink ID'),
+        title: Text(_longFormat ? 'Long RetroShare ID' : 'RetroShare ID'),
         content: SizedBox(
           width: 280,
           height: 280,
@@ -188,7 +188,7 @@ class _NodeScreenState extends State<NodeScreen> {
             const SizedBox(height: 16),
             _sectionTitle(
               context,
-              'RhizoLink ID',
+              'RetroShare ID',
               'Give it to a friend to be added. Short is enough between '
                   'recent versions; long carries your whole certificate.',
             ),
@@ -203,7 +203,7 @@ class _NodeScreenState extends State<NodeScreen> {
             const SizedBox(height: 10),
             _infoTile(
               context,
-              _longFormat ? 'Long RhizoLink ID' : 'Short RhizoLink ID',
+              _longFormat ? 'Long RetroShare ID' : 'Short RetroShare ID',
               _loadingId ? 'Loading...' : shown(_retroshareId),
               Icons.badge_outlined,
               maxLines: 6,

@@ -1,7 +1,6 @@
-import 'dart:io' show Platform;
-
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:retroshare/apiUtils/app_update.dart';
 import 'package:retroshare/ui/manual/manual_screen.dart';
 import 'package:retroshare/provider/auth.dart';
 
@@ -42,7 +41,7 @@ class SettingsScreenState extends State<SettingsScreen> {
               padding: const EdgeInsets.symmetric(horizontal: 32),
               child: Text(
                 account == null
-                    ? 'RhizoLink'
+                    ? 'RetroShare'
                     : '${account.pgpName} (${account.locationName})',
                 style: theme.textTheme.headlineSmall?.copyWith(
                   fontWeight: FontWeight.bold,
@@ -79,7 +78,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                     ),
                     _divider(theme),
                     // The app's new versions, from its channel of updates.
-                    if (Platform.isAndroid) ...[
+                    if (hasUpdateChannel) ...[
                       _settingsTile(
                         context: context,
                         icon: Icons.system_update_rounded,
@@ -97,7 +96,7 @@ class SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.person_rounded,
                       iconBgColor: Colors.blue,
                       title: 'Node',
-                      subtitle: 'Profile, this node, RhizoLink ID',
+                      subtitle: 'Profile, this node, RetroShare ID',
                       onTap: () {
                         Navigator.pushNamed(context, '/node');
                       },
