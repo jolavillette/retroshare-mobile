@@ -41,22 +41,26 @@ object SharedFiles {
         }
     }
 
-    fun handle(context: Context, intent: Intent?) {
-        if (intent == null || intent.action != Intent.ACTION_SEND) return
+    /** Takes what [intent] shares; [done] is called on the main thread once the other app's file is no longer needed. */
+    fun handle(context: Context, intent: Intent?, done: () -> Unit) {
         // Not again when Android restores the app from the recent apps with the intent that started it.
-        if ((intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0) return
+        if (intent == null || intent.action != Intent.ACTION_SEND ||
+            (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) != 0
+        ) {
+            done()
+            return
+        }
         val uri = streamOf(intent)
         val text = intent.getStringExtra(Intent.EXTRA_TEXT)
-        // Taken once: a new screen of the same activity gets the same intent again.
-        intent.action = Intent.ACTION_MAIN
-        intent.removeExtra(Intent.EXTRA_STREAM)
         if (uri == null) {
             if (!text.isNullOrEmpty()) offer(mapOf("text" to text))
+            done()
             return
         }
         // Only what the other app lends: a file:// path could name one of this app's own files.
         if (uri.scheme != "content" || uri.authority?.startsWith(context.packageName) == true) {
             offer(mapOf("error" to "This kind of share is not supported."))
+            done()
             return
         }
         val app = context.applicationContext
@@ -67,7 +71,10 @@ object SharedFiles {
                 Log.w(TAG, "shared file not read", e)
                 mapOf("error" to (e.message ?: e.javaClass.simpleName))
             }
-            main.post { offer(got) }
+            main.post {
+                offer(got)
+                done()
+            }
         }
     }
 

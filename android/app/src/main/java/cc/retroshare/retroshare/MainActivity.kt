@@ -35,17 +35,15 @@ class MainActivity : FlutterActivity() {
         removeOtherTasks()
         super.onCreate(savedInstanceState)
         ExternalLinks.handle(intent)
-        SharedFiles.handle(this, intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.decorView.viewTreeObserver.addOnGlobalLayoutListener(keyboardWatch)
         }
     }
 
-    // singleTop: a link touched elsewhere while the app runs comes here.
+    // singleTop: the tap of a notification while the app runs comes here.
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ExternalLinks.handle(intent)
-        SharedFiles.handle(this, intent)
     }
 
     override fun onDestroy() {
@@ -66,12 +64,14 @@ class MainActivity : FlutterActivity() {
      * would open a second interface on the same core.
      */
     private fun removeOtherTasks() {
-        // Opened by a link or by Share, it may be inside the other app's task.
-        if (!isTaskRoot || intent?.action != android.content.Intent.ACTION_MAIN) return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
         for (task in getSystemService(android.app.ActivityManager::class.java).appTasks) {
             try {
-                if (task.taskInfo.taskId != taskId) task.finishAndRemoveTask()
+                val info = task.taskInfo
+                // IncomingActivity may still be copying a file in its own task.
+                if (info.taskId != taskId && info.baseIntent.component?.className == javaClass.name) {
+                    task.finishAndRemoveTask()
+                }
             } catch (e: Exception) {
                 android.util.Log.w("MainActivity", "cannot remove an old card: $e")
             }
