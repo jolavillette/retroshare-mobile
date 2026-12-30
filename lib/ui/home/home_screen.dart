@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import 'package:retroshare/apiUtils/eventsource.dart';
 import 'package:retroshare/apiUtils/external_links.dart';
+import 'package:retroshare/apiUtils/shared_files.dart';
 import 'package:retroshare/apiUtils/gxs_content.dart';
 import 'package:retroshare/common/badge_helper.dart';
 import 'package:retroshare/common/logout.dart';
@@ -110,6 +111,8 @@ class HomeScreenState extends State<HomeScreen> {
       // A retroshare:// link touched in another app opens now, and what a
       // notification tapped before the login named.
       ExternalLinks.listen();
+      // A file shared by another app waits for the chat that gets it.
+      SharedFiles.listen();
       openPendingNotificationTarget();
     });
     _isInit = true;
