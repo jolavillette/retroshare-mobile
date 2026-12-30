@@ -31,6 +31,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        removeOtherTasks()
         super.onCreate(savedInstanceState)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.decorView.viewTreeObserver.addOnGlobalLayoutListener(keyboardWatch)
@@ -46,6 +47,25 @@ class MainActivity : FlutterActivity() {
     override fun onWindowFocusChanged(hasFocus: Boolean) {
         super.onWindowFocusChanged(hasFocus)
         if (hasFocus) scheduleKeyboardResync()
+    }
+
+    /**
+     * The app keeps one card in the recent apps. Android gives it a second one
+     * when it is opened in two ways, such as the icon and the notification of
+     * an update, and the first was stopped meanwhile; a tap on the old card
+     * would open a second interface on the same core.
+     */
+    private fun removeOtherTasks() {
+        // Opened by a link or by Share, it may be inside the other app's task.
+        if (!isTaskRoot || intent?.action != android.content.Intent.ACTION_MAIN) return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        for (task in getSystemService(android.app.ActivityManager::class.java).appTasks) {
+            try {
+                if (task.taskInfo.taskId != taskId) task.finishAndRemoveTask()
+            } catch (e: Exception) {
+                android.util.Log.w("MainActivity", "cannot remove an old card: $e")
+            }
+        }
     }
 
     /** True or false from Android 15 on, null before. */
