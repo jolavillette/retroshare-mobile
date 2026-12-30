@@ -34,6 +34,7 @@ class MainActivity : FlutterActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         ExternalLinks.handle(intent)
+        SharedFiles.handle(this, intent)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             window.decorView.viewTreeObserver.addOnGlobalLayoutListener(keyboardWatch)
         }
@@ -43,6 +44,7 @@ class MainActivity : FlutterActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         ExternalLinks.handle(intent)
+        SharedFiles.handle(this, intent)
     }
 
     override fun onDestroy() {
@@ -105,6 +107,7 @@ class MainActivity : FlutterActivity() {
         ImageExport.registerChannel(flutterEngine, applicationContext)
         DownloadFolder.registerChannel(flutterEngine, applicationContext)
         ExternalLinks.registerChannel(flutterEngine)
+        SharedFiles.registerChannel(flutterEngine)
 
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL_NAME).setMethodCallHandler { call, result ->
             when (call.method) {

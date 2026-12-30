@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:record/record.dart';
+import 'package:retroshare/apiUtils/shared_files.dart';
 import 'package:retroshare/common/bottom_bar.dart';
 import 'package:retroshare/common/chat_image.dart';
 import 'package:retroshare/common/retroshare_links.dart';
@@ -120,8 +121,26 @@ class MessagesTabState extends State<MessagesTab> {
                   : ChatIdType.type2,
         );
         roomProvider.loadChatHistory(chatId, apiChatId);
+        _takeShared();
       }
     });
+  }
+
+  /// What another app shared, put in the message field of the chat opened for
+  /// it; the user still sends it.
+  void _takeShared() {
+    final item = SharedFiles.take();
+    if (item == null) return;
+    final path = item.path;
+    if (path != null) {
+      unawaited(_attachFile(File(path), item.name, item.size));
+      return;
+    }
+    final before = msgController.text;
+    msgController.text =
+        before.isEmpty ? item.text! : '$before\n${item.text!}';
+    msgController.selection =
+        TextSelection.collapsed(offset: msgController.text.length);
   }
 
   @override
@@ -828,19 +847,27 @@ class MessagesTabState extends State<MessagesTab> {
     );
   }
 
-  Future<void> _pickFile() async {
+  Future<void> _pickFile() => _attach(() async {
+        final result = await FilePicker.pickFiles();
+        if (result == null || result.files.single.path == null) {
+          debugPrint('File selection cancelled.');
+          return;
+        }
+
+        final rawPath = result.files.single.path!;
+        final name = result.files.single.name;
+        final size = result.files.single.size;
+
+        await _prepareFileAttachment(File(rawPath), name, size);
+      });
+
+  Future<void> _attachFile(File file, String name, int size) =>
+      _attach(() => _prepareFileAttachment(file, name, size));
+
+  /// Runs [prepare]; a failure empties the attachment and is shown.
+  Future<void> _attach(Future<void> Function() prepare) async {
     try {
-      final result = await FilePicker.pickFiles();
-      if (result == null || result.files.single.path == null) {
-        debugPrint('File selection cancelled.');
-        return;
-      }
-
-      final rawPath = result.files.single.path!;
-      final name = result.files.single.name;
-      final size = result.files.single.size;
-
-      await _prepareFileAttachment(File(rawPath), name, size);
+      await prepare();
     } catch (e) {
       debugPrint('Error picking file: $e');
       if (mounted) {
